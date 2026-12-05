@@ -9,6 +9,7 @@ import {
   Alert,
   RefreshControl,
   Image,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,8 @@ import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navig
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SvgXml } from 'react-native-svg';
 import { TripService, Trip, TripStatus, TripStatusHistory, ProofOfDeliveryService, ProofResponse } from '../services/api';
+import { useAuthStore } from '../store/authStore';
+import { cacheTrip, getCachedTrips } from '../services/offlineStorage';
 
 // Helper to decode base64 SVG data URI to XML string
 const decodeSvgDataUri = (dataUri: string): string | null => {
@@ -36,6 +39,7 @@ const decodeSvgDataUri = (dataUri: string): string | null => {
 // Navigation types
 type RootStackParamList = {
   TripDetail: { tripId: string };
+  PassengerControl: { tripId: string };
   Signature: { tripId: string; tripOrigin: string; tripDestination: string };
 };
 
@@ -56,6 +60,7 @@ export default function TripDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<TripDetailRouteParams, 'TripDetail'>>();
   const { tripId } = route.params;
+  const currentUser = useAuthStore(state => state.user);
 
   const [trip, setTrip] = useState<Trip | null>(null);
   const [history, setHistory] = useState<TripStatusHistory[]>([]);
@@ -64,25 +69,42 @@ export default function TripDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [startSector, setStartSector] = useState('');
+  const [startShift, setStartShift] = useState('');
 
   const fetchTripDetails = useCallback(async () => {
     try {
       setError(null);
-      const [tripData, historyData, proofData] = await Promise.all([
-        TripService.getTripById(tripId),
+      let tripData: Trip;
+      let usingCachedTrip = false;
+      try {
+        tripData = await TripService.getTripById(tripId);
+        if (currentUser?.id) await cacheTrip(currentUser.id, tripData);
+      } catch (requestError) {
+        const cachedTrips = currentUser?.id ? await getCachedTrips(currentUser.id) : [];
+        const cachedTrip = cachedTrips.find(item => item.id === tripId);
+        if (!cachedTrip) throw requestError;
+        tripData = cachedTrip;
+        usingCachedTrip = true;
+        setError('Sin conexión: se muestran los datos guardados del viaje.');
+      }
+      setTrip(tripData);
+      const [historyResult, proofResult] = await Promise.allSettled([
         TripService.getTripHistory(tripId),
         ProofOfDeliveryService.getProofByTripId(tripId),
       ]);
-      setTrip(tripData);
-      setHistory(historyData);
-      setProof(proofData);
+      if (historyResult.status === 'fulfilled') setHistory(historyResult.value);
+      if (proofResult.status === 'fulfilled') setProof(proofResult.value);
+      if (!usingCachedTrip && (historyResult.status === 'rejected' || proofResult.status === 'rejected')) {
+        setError('No se pudieron actualizar todos los detalles del viaje.');
+      }
     } catch (err) {
       console.error('Failed to fetch trip details:', err);
       setError('Unable to load trip details. Pull to retry.');
     } finally {
       setLoading(false);
     }
-  }, [tripId]);
+  }, [currentUser?.id, tripId]);
 
   // Refresh trip details every time screen comes into focus
   useFocusEffect(
@@ -98,6 +120,10 @@ export default function TripDetailScreen() {
   };
 
   const handleStartTrip = async () => {
+    if (!startSector.trim() || !startShift.trim()) {
+      Alert.alert('Datos requeridos', 'Indicá el sector y el turno para iniciar el viaje.');
+      return;
+    }
     Alert.alert(
       'Start Trip',
       'Are you ready to start this trip?',
@@ -108,8 +134,12 @@ export default function TripDetailScreen() {
           onPress: async () => {
             setActionLoading(true);
             try {
-              const updatedTrip = await TripService.startTrip(tripId);
+              const updatedTrip = await TripService.startTrip(tripId, {
+                sector: startSector.trim(),
+                shift: startShift.trim(),
+              });
               setTrip(updatedTrip);
+              if (currentUser?.id) await cacheTrip(currentUser.id, updatedTrip);
               Alert.alert('Success', 'Trip started successfully!');
               await fetchTripDetails(); // Refresh history
             } catch (err: any) {
@@ -404,6 +434,25 @@ export default function TripDetailScreen() {
         {(canStart || canComplete) && (
           <View style={styles.actionContainer}>
             {canStart && (
+              <View style={styles.startMetadataCard}>
+                <Text style={styles.startMetadataTitle}>Datos del recorrido</Text>
+                <TextInput
+                  style={styles.startMetadataInput}
+                  placeholder="Sector"
+                  value={startSector}
+                  onChangeText={setStartSector}
+                  autoCapitalize="words"
+                />
+                <TextInput
+                  style={styles.startMetadataInput}
+                  placeholder="Turno (por ejemplo, mañana)"
+                  value={startShift}
+                  onChangeText={setStartShift}
+                  autoCapitalize="sentences"
+                />
+              </View>
+            )}
+            {canStart && (
               <TouchableOpacity
                 style={[styles.actionButton, styles.startButton]}
                 onPress={handleStartTrip}
@@ -434,6 +483,16 @@ export default function TripDetailScreen() {
                     <Text style={styles.actionButtonText}>Confirmer livraison</Text>
                   </>
                 )}
+              </TouchableOpacity>
+            )}
+
+            {canComplete && (
+              <TouchableOpacity
+                style={[styles.actionButton, styles.passengerButton]}
+                onPress={() => navigation.navigate('PassengerControl', { tripId: trip.id })}
+              >
+                <Ionicons name="people-outline" size={24} color="#fff" />
+                <Text style={styles.actionButtonText}>Control de pasajeros</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -656,6 +715,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
   },
+  startMetadataCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+  },
+  startMetadataTitle: {
+    color: '#333',
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  startMetadataInput: {
+    borderColor: '#d1d5db',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+    color: '#333',
+  },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -669,6 +749,9 @@ const styles = StyleSheet.create({
   },
   completeButton: {
     backgroundColor: '#28A745',
+  },
+  passengerButton: {
+    backgroundColor: '#0f766e',
   },
   actionButtonText: {
     color: '#fff',

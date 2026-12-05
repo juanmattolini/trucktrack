@@ -3,6 +3,7 @@ package com.trucktrack.location.controller;
 import com.trucktrack.common.security.GatewayUserPrincipal;
 import com.trucktrack.location.dto.TripResponse;
 import com.trucktrack.location.dto.TripStatusHistoryResponse;
+import com.trucktrack.location.dto.StartTripMetadataRequest;
 import com.trucktrack.location.dto.UpdateTripStatusRequest;
 import com.trucktrack.location.model.TripStatus;
 import com.trucktrack.location.service.TripService;
@@ -105,6 +106,7 @@ public class TripController {
     @PostMapping("/{id}/start")
     public ResponseEntity<TripResponse> startTrip(
             @PathVariable UUID id,
+            @Valid @RequestBody(required = false) StartTripMetadataRequest metadata,
             @AuthenticationPrincipal GatewayUserPrincipal principal) {
 
         String userId = getUserId(principal);
@@ -124,13 +126,7 @@ public class TripController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
-        // Update status to IN_PROGRESS
-        UpdateTripStatusRequest request = UpdateTripStatusRequest.builder()
-            .status(TripStatus.IN_PROGRESS)
-            .notes("Driver started trip")
-            .build();
-
-        TripResponse trip = tripService.updateTripStatus(id, request, driverId);
+        TripResponse trip = tripService.startTrip(id, metadata, driverId);
         return ResponseEntity.ok(trip);
     }
 

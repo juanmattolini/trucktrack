@@ -70,6 +70,13 @@ export class NavigationService {
       category: 'administration'
     },
     {
+      label: 'NAV.PASSENGERS',
+      route: '/admin/passengers',
+      icon: 'groups',
+      roles: [UserRole.ADMIN],
+      category: 'administration'
+    },
+    {
       label: 'NAV.CONFIG',
       route: '/admin/config',
       icon: 'settings',

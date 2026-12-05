@@ -107,3 +107,7 @@ logging:
     org.springframework: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+passenger:
+  document-encryption-key: ${PASSENGER_ID_ENCRYPTION_KEY:}
+  document-fingerprint-key: ${PASSENGER_ID_FINGERPRINT_KEY:}

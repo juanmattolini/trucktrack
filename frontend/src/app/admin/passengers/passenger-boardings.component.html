@@ -1,0 +1,100 @@
+<div class="page">
+  <app-breadcrumb [items]="[{ label: 'RutaNexo', icon: 'groups' }]"></app-breadcrumb>
+
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">RUTANEXO · CONTROL DE PASAJEROS</p>
+      <h1>Abordajes</h1>
+      <p class="subtitle">Seguimiento de pasajeros registrados por viaje, vehículo y ubicación.</p>
+    </div>
+    <button class="export-button" type="button" (click)="exportCurrentPage()" [disabled]="events().length === 0">
+      <span class="material-icons">download</span>
+      Exportar página
+    </button>
+  </header>
+
+  <section class="summary-card" aria-label="Total de abordajes">
+    <div class="summary-icon"><span class="material-icons">groups</span></div>
+    <div>
+      <span class="summary-label">Abordajes en el filtro</span>
+      <strong>{{ totalBoardings() }}</strong>
+    </div>
+    <span class="summary-caption">Documentos visibles siempre enmascarados</span>
+  </section>
+
+  <section class="filters" aria-label="Filtros de abordajes">
+    <label>
+      Desde
+      <input type="date" [(ngModel)]="startDate">
+    </label>
+    <label>
+      Hasta
+      <input type="date" [(ngModel)]="endDate">
+    </label>
+    <label class="truck-filter">
+      ID del vehículo
+      <input type="text" [(ngModel)]="truckId" placeholder="Filtrar por UUID">
+    </label>
+    <button class="apply-button" type="button" (click)="load()">Aplicar filtros</button>
+  </section>
+
+  @if (error()) {
+    <div class="error" role="alert">{{ error() }}</div>
+  }
+
+  <section class="table-card">
+    <div class="table-heading">
+      <h2>Eventos de abordaje</h2>
+      <span>{{ totalElements() }} registros</span>
+    </div>
+    @if (loading()) {
+      <div class="empty-state">Cargando eventos…</div>
+    } @else if (events().length === 0) {
+      <div class="empty-state">No hay abordajes para los filtros seleccionados.</div>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Documento</th>
+              <th>Viaje / vehículo</th>
+              <th>Sector / turno</th>
+              <th>Fecha y hora</th>
+              <th>Captura</th>
+              <th>Ubicación</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of events(); track event.id) {
+              <tr>
+                <td><span class="document">{{ event.maskedDocument }}</span></td>
+                <td>
+                  <span class="identifier">{{ event.tripId }}</span>
+                  <span class="subcell">Vehículo {{ event.truckId }}</span>
+                </td>
+                <td>{{ event.sector }}<span class="subcell">{{ event.shift }}</span></td>
+                <td>{{ event.capturedAt | date:'medium' }}</td>
+                <td>
+                  <span class="method" [class.scanned]="event.captureMethod === 'SCAN'">
+                    {{ event.captureMethod === 'SCAN' ? 'Escaneo' : 'Manual' }}
+                  </span>
+                </td>
+                <td>
+                  <a [href]="mapUrl(event)" target="_blank" rel="noopener noreferrer">
+                    {{ event.latitude | number:'1.4-4' }}, {{ event.longitude | number:'1.4-4' }}
+                    <span class="material-icons">open_in_new</span>
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="pagination">
+        <button type="button" (click)="previousPage()" [disabled]="page() === 0">Anterior</button>
+        <span>Página {{ page() + 1 }} · {{ totalElements() }} resultados</span>
+        <button type="button" (click)="nextPage()" [disabled]="(page() + 1) * pageSize >= totalElements()">Siguiente</button>
+      </footer>
+    }
+  </section>
+</div>

@@ -61,6 +61,7 @@ export class SidebarV2Component {
       items: [
         { icon: 'local_shipping', label: 'Trucks', translationKey: 'NAV.TRUCKS', route: '/admin/trucks' },
         { icon: 'route', label: 'Trips', translationKey: 'NAV.TRIPS', route: '/admin/trips' },
+        { icon: 'groups', label: 'Passengers', translationKey: 'NAV.PASSENGERS', route: '/admin/passengers' },
         { icon: 'groups', label: 'Groups', translationKey: 'NAV.GROUPS', route: '/admin/groups' }
       ]
     },

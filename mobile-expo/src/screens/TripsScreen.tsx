@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { TripService, Trip, TripStatus, ProofStatus } from '../services/api';
+import { useAuthStore } from '../store/authStore';
+import { cacheTrips, getCachedTrips } from '../services/offlineStorage';
 
 // Proof status config for visual indicators
 const proofStatusConfig: Record<ProofStatus, { color: string; bgColor: string; icon: keyof typeof Ionicons.glyphMap; label: string }> = {
@@ -30,6 +32,7 @@ const statusConfig: Record<TripStatus, { color: string; icon: keyof typeof Ionic
 
 export default function TripsScreen() {
   const navigation = useNavigation<TripsScreenNavigationProp>();
+  const currentUser = useAuthStore(state => state.user);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -40,14 +43,23 @@ export default function TripsScreen() {
       setError(null);
       const myTrips = await TripService.getMyTrips();
       setTrips(myTrips);
+      if (currentUser?.id) {
+        await cacheTrips(currentUser.id, myTrips);
+      }
     } catch (err) {
       console.error('Failed to fetch trips:', err);
-      setError('Unable to load trips. Pull to retry.');
-      setTrips([]);
+      const cachedTrips = currentUser?.id ? await getCachedTrips(currentUser.id) : [];
+      if (cachedTrips.length > 0) {
+        setTrips(cachedTrips);
+        setError('Sin conexión: se muestran los viajes guardados. Los cambios se sincronizan al reconectar.');
+      } else {
+        setError('No se pudieron cargar los viajes. Deslizá para volver a intentar.');
+        setTrips([]);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentUser?.id]);
 
   // Refresh trips every time screen comes into focus
   useFocusEffect(
