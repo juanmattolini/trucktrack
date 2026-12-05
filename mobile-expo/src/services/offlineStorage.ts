@@ -1,6 +1,5 @@
 /**
- * Offline Storage Service for Proof of Delivery
- * Feature: 015-proof-of-delivery
+ * Offline persistence for Proof of Delivery and RutaNexo
  *
  * Handles local persistence of POD data when offline
  * and syncs with backend when connection is restored.
@@ -9,11 +8,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
-import { ProofOfDeliveryService, CreateProofRequest, ProofResponse } from './api';
+import {
+  CreateProofRequest,
+  PassengerBoardingEvent,
+  ProofOfDeliveryService,
+  ProofResponse,
+  Trip,
+} from './api';
 
 // Storage keys
 const PENDING_PROOFS_KEY = 'pod_pending_proofs';
 const SYNC_STATUS_KEY = 'pod_sync_status';
+const PENDING_PASSENGER_BOARDINGS_KEY = 'passenger_pending_boardings';
+const tripCacheKey = (driverId: string) => `rutanexo_trips_${driverId}`;
+const passengerCacheKey = (driverId: string, tripId: string) => `rutanexo_passengers_${driverId}_${tripId}`;
 
 // Types
 export interface PendingProof {
@@ -30,6 +38,88 @@ export interface SyncStatus {
   pendingCount: number;
   isSyncing: boolean;
   lastError?: string;
+}
+
+export interface PendingPassengerBoarding {
+  clientEventId: string;
+  tripId: string;
+  driverId: string;
+  sector: string;
+  shift: string;
+  latitude: number;
+  longitude: number;
+  capturedAt: string;
+  captureMethod: 'SCAN' | 'MANUAL';
+}
+
+export interface CachedPassengerBoardings {
+  events: PassengerBoardingEvent[];
+  totalElements: number;
+}
+
+export async function cacheTrips(driverId: string, trips: Trip[]): Promise<void> {
+  await AsyncStorage.setItem(tripCacheKey(driverId), JSON.stringify(trips));
+}
+
+export async function getCachedTrips(driverId: string): Promise<Trip[]> {
+  const data = await AsyncStorage.getItem(tripCacheKey(driverId));
+  return data ? JSON.parse(data) as Trip[] : [];
+}
+
+export async function cacheTrip(driverId: string, trip: Trip): Promise<void> {
+  const trips = await getCachedTrips(driverId);
+  const index = trips.findIndex(item => item.id === trip.id);
+  if (index >= 0) trips[index] = trip;
+  else trips.unshift(trip);
+  await cacheTrips(driverId, trips);
+}
+
+export async function cachePassengerBoardings(
+  driverId: string,
+  tripId: string,
+  events: PassengerBoardingEvent[],
+  totalElements = events.length
+): Promise<void> {
+  await AsyncStorage.setItem(
+    passengerCacheKey(driverId, tripId),
+    JSON.stringify({ events, totalElements })
+  );
+}
+
+export async function getCachedPassengerBoardings(
+  driverId: string,
+  tripId: string
+): Promise<CachedPassengerBoardings> {
+  const data = await AsyncStorage.getItem(passengerCacheKey(driverId, tripId));
+  if (!data) return { events: [], totalElements: 0 };
+  const cached = JSON.parse(data) as PassengerBoardingEvent[] | CachedPassengerBoardings;
+  if (Array.isArray(cached)) {
+    return { events: cached, totalElements: cached.length };
+  }
+  return cached;
+}
+
+export async function getPendingPassengerBoardings(): Promise<PendingPassengerBoarding[]> {
+  const data = await AsyncStorage.getItem(PENDING_PASSENGER_BOARDINGS_KEY);
+  return data ? JSON.parse(data) as PendingPassengerBoarding[] : [];
+}
+
+export async function savePendingPassengerBoarding(
+  boarding: PendingPassengerBoarding
+): Promise<void> {
+  const pending = await getPendingPassengerBoardings();
+  if (!pending.some(item => item.clientEventId === boarding.clientEventId)) {
+    pending.push(boarding);
+    await AsyncStorage.setItem(PENDING_PASSENGER_BOARDINGS_KEY, JSON.stringify(pending));
+  }
+}
+
+export async function removePendingPassengerBoarding(clientEventId: string): Promise<void> {
+  const pending = await getPendingPassengerBoardings();
+  await AsyncStorage.setItem(
+    PENDING_PASSENGER_BOARDINGS_KEY,
+    JSON.stringify(pending.filter(item => item.clientEventId !== clientEventId))
+  );
 }
 
 // Sync listeners
@@ -286,7 +376,8 @@ export function stopNetworkListener(): void {
 }
 
 /**
- * Clear all offline data (for logout)
+ * Clear proof drafts on logout. Passenger queues and driver-scoped caches are
+ * retained so an offline boarding can still be completed by its driver later.
  */
 export async function clearOfflineData(): Promise<void> {
   await AsyncStorage.multiRemove([PENDING_PROOFS_KEY, SYNC_STATUS_KEY]);

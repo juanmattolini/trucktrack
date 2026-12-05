@@ -1,0 +1,3 @@
+ALTER TABLE trips
+    ADD COLUMN sector VARCHAR(100),
+    ADD COLUMN shift VARCHAR(50);

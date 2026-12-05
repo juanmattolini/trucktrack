@@ -62,6 +62,14 @@ public class Trip {
     @Column(name = "destination_lng", precision = 11, scale = 8)
     private BigDecimal destinationLng;
 
+    @Size(max = 100)
+    @Column(name = "sector", length = 100)
+    private String sector;
+
+    @Size(max = 50)
+    @Column(name = "shift", length = 50)
+    private String shift;
+
     @NotNull(message = "Status is required")
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)

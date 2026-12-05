@@ -78,6 +78,11 @@ export const adminRoutes: Routes = [
         loadComponent: () => import('./trips/trip-detail/trip-detail.component').then(m => m.TripDetailComponent),
         title: 'Trip Details - Admin'
       },
+      {
+        path: 'passengers',
+        loadComponent: () => import('./passengers/passenger-boardings.component').then(m => m.PassengerBoardingsComponent),
+        title: 'Passenger Control - RutaNexo'
+      },
 
       // Group Management
       {

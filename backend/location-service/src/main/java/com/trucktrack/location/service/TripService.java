@@ -364,6 +364,26 @@ public class TripService {
         return enrichTripResponse(trip);
     }
 
+    @Transactional
+    public TripResponse startTrip(UUID id, StartTripMetadataRequest metadata, UUID actorId) {
+        if (metadata != null) {
+            Trip trip = tripRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Trip not found: " + id));
+            if (trip.getStatus() != TripStatus.ASSIGNED || !actorId.equals(trip.getAssignedDriverId())) {
+                throw new TripActionNotAllowedException("Only the assigned driver can start this trip.");
+            }
+            trip.setSector(metadata.getSector().trim());
+            trip.setShift(metadata.getShift().trim());
+            tripRepository.save(trip);
+        }
+
+        UpdateTripStatusRequest statusRequest = UpdateTripStatusRequest.builder()
+            .status(TripStatus.IN_PROGRESS)
+            .notes("Driver started trip")
+            .build();
+        return updateTripStatus(id, statusRequest, actorId);
+    }
+
     /**
      * Cancel a trip.
      * T060: Implement cancelTrip() with validation

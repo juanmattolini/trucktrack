@@ -14,6 +14,8 @@ export interface TripResponse {
   destination: string;
   destinationLat: number | null;
   destinationLng: number | null;
+  sector: string | null;
+  shift: string | null;
   status: TripStatus;
   statusDisplay: string;
   scheduledAt: string | null;

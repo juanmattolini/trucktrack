@@ -22,6 +22,27 @@ Système de suivi GPS en temps réel pour la gestion de flottes de camions.
 - Panel d'administration (utilisateurs, camions, groupes, trajets)
 - Dashboard de monitoring (Prometheus/Grafana)
 
+## RutaNexo — Control de pasajeros
+
+RutaNexo amplía el flujo de viajes con una experiencia móvil para conductores y una vista administrativa para operaciones:
+
+- Inicio del viaje con vehículo y conductor asignados, sector y turno; destino tomado del viaje existente.
+- Registro de abordajes mediante lectura de documento con cámara o ingreso manual, con hora, ubicación y método de captura.
+- Revisión administrativa de eventos, filtros por fechas y vehículo, enlaces a la ubicación del abordaje y exportación XLSX.
+- Operación offline: los eventos pendientes conservan hora y ubicación, pero **no guardan el DNI en el teléfono**; el conductor lo ingresa al recuperar conexión.
+- El backend almacena el DNI cifrado con AES-GCM y usa una huella HMAC para evitar duplicados dentro del mismo viaje. La API y las exportaciones muestran solo los últimos cuatro caracteres.
+
+La función requiere dos claves externas de 32 bytes codificadas en Base64: `PASSENGER_ID_ENCRYPTION_KEY` y `PASSENGER_ID_FINGERPRINT_KEY`. Genérelas independientemente y configúrelas en el entorno de ejecución del servicio de ubicación; manténgalas estables y fuera del repositorio. Por ejemplo, en PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Genere un valor distinto para cada variable. La clave de huella debe mantenerse para preservar la detección de documentos repetidos. No use DNI reales en datos de demostración ni en pruebas.
+
 ## Prérequis
 
 | Outil | Version | Installation |

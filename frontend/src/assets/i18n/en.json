@@ -52,6 +52,7 @@
     "MAP": "Map",
     "TRUCKS": "Trucks",
     "TRIPS": "Trips",
+    "PASSENGERS": "Passenger Control",
     "USERS": "Users",
     "GROUPS": "Groups",
     "CONFIG": "Configuration",

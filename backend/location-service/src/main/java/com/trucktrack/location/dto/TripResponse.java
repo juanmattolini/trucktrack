@@ -30,6 +30,8 @@ public class TripResponse {
     private String destination;
     private Double destinationLat;
     private Double destinationLng;
+    private String sector;
+    private String shift;
     private TripStatus status;
     private String statusDisplay;
     private Instant scheduledAt;
@@ -65,6 +67,8 @@ public class TripResponse {
             .destination(trip.getDestination())
             .destinationLat(ConversionUtils.toDouble(trip.getDestinationLat()))
             .destinationLng(ConversionUtils.toDouble(trip.getDestinationLng()))
+            .sector(trip.getSector())
+            .shift(trip.getShift())
             .status(trip.getStatus())
             .statusDisplay(getStatusDisplay(trip.getStatus()))
             .scheduledAt(trip.getScheduledAt())

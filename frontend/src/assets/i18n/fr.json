@@ -52,6 +52,7 @@
     "MAP": "Carte",
     "TRUCKS": "Camions",
     "TRIPS": "Trajets",
+    "PASSENGERS": "Contrôle des passagers",
     "USERS": "Utilisateurs",
     "GROUPS": "Groupes",
     "CONFIG": "Configuration",

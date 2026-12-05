@@ -223,7 +223,7 @@ class TripControllerTest {
                 .build();
 
             when(tripService.getTripById(tripId)).thenReturn(testTripResponse);
-            when(tripService.updateTripStatus(eq(tripId), any(UpdateTripStatusRequest.class), eq(driverId)))
+            when(tripService.startTrip(eq(tripId), isNull(), eq(driverId)))
                 .thenReturn(startedTrip);
 
             // When/Then
@@ -234,7 +234,37 @@ class TripControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
-            verify(tripService).updateTripStatus(eq(tripId), any(UpdateTripStatusRequest.class), eq(driverId));
+            verify(tripService).startTrip(eq(tripId), isNull(), eq(driverId));
+        }
+
+        @Test
+        @DisplayName("should persist sector and shift when starting trip")
+        void should_startTripWithSectorAndShift() throws Exception {
+            StartTripMetadataRequest metadata = new StartTripMetadataRequest();
+            metadata.setSector("Centro");
+            metadata.setShift("Mañana");
+            TripResponse startedTrip = TripResponse.builder()
+                .id(tripId)
+                .status(TripStatus.IN_PROGRESS)
+                .assignedDriverId(driverId)
+                .sector("Centro")
+                .shift("Mañana")
+                .build();
+            when(tripService.getTripById(tripId)).thenReturn(testTripResponse);
+            when(tripService.startTrip(eq(tripId), any(StartTripMetadataRequest.class), eq(driverId)))
+                .thenReturn(startedTrip);
+
+            mockMvc.perform(post("/location/v1/trips/{id}/start", tripId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(metadata))
+                    .header(GatewayAuthenticationFilter.HEADER_USER_ID, driverId.toString())
+                    .header(GatewayAuthenticationFilter.HEADER_USERNAME, "driver@test.com")
+                    .header(GatewayAuthenticationFilter.HEADER_USER_ROLE, "DRIVER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sector").value("Centro"))
+                .andExpect(jsonPath("$.shift").value("Mañana"));
+
+            verify(tripService).startTrip(eq(tripId), any(StartTripMetadataRequest.class), eq(driverId));
         }
 
         @Test
@@ -255,7 +285,7 @@ class TripControllerTest {
                     .header(GatewayAuthenticationFilter.HEADER_USER_ROLE, "DRIVER"))
                 .andExpect(status().isForbidden());
 
-            verify(tripService, never()).updateTripStatus(any(), any(), any());
+            verify(tripService, never()).startTrip(any(), any(), any());
         }
 
         @Test

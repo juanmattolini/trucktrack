@@ -1,5 +1,8 @@
 package com.trucktrack.location.config;
 
+import com.trucktrack.location.service.DuplicatePassengerBoardingException;
+import com.trucktrack.location.service.PassengerBoardingNotAllowedException;
+import com.trucktrack.location.service.TripActionNotAllowedException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -79,6 +82,26 @@ public class GlobalExceptionHandler {
         log.warn("Illegal argument: {}", ex.getMessage());
         return ResponseEntity.badRequest()
                 .body(Map.of("error", "Bad request", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(DuplicatePassengerBoardingException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicatePassengerBoarding(
+            DuplicatePassengerBoardingException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Duplicate passenger", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PassengerBoardingNotAllowedException.class)
+    public ResponseEntity<Map<String, String>> handlePassengerBoardingNotAllowed(
+            PassengerBoardingNotAllowedException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Passenger boarding unavailable", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(TripActionNotAllowedException.class)
+    public ResponseEntity<Map<String, String>> handleTripActionNotAllowed(TripActionNotAllowedException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Trip action unavailable", "message", ex.getMessage()));
     }
 
     /**

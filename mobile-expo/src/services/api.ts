@@ -80,6 +80,8 @@ export interface Trip {
   destination: string;
   destinationLat: number | null;
   destinationLng: number | null;
+  sector: string | null;
+  shift: string | null;
   status: TripStatus;
   statusDisplay: string;
   scheduledAt: string | null;
@@ -110,6 +112,38 @@ export interface TripStatusHistory {
   changedByName: string | null;
   changedAt: string;
   notes: string | null;
+}
+
+export interface PassengerBoardingRequest {
+  clientEventId: string;
+  passengerDocument: string;
+  sector: string;
+  shift: string;
+  latitude: number;
+  longitude: number;
+  capturedAt: string;
+  captureMethod: 'SCAN' | 'MANUAL';
+}
+
+export interface PassengerBoardingEvent {
+  id: string;
+  tripId: string;
+  driverId: string;
+  truckId: string;
+  maskedDocument: string;
+  sector: string;
+  shift: string;
+  latitude: number;
+  longitude: number;
+  captureMethod: 'SCAN' | 'MANUAL';
+  capturedAt: string;
+}
+
+export interface PassengerBoardingPage {
+  content: PassengerBoardingEvent[];
+  page: number;
+  size: number;
+  totalElements: number;
 }
 
 // Proof of Delivery types - Feature: 015-proof-of-delivery
@@ -488,9 +522,10 @@ export const TripService = {
   /**
    * Start a trip (transition from ASSIGNED to IN_PROGRESS)
    */
-  async startTrip(tripId: string): Promise<Trip> {
+  async startTrip(tripId: string, metadata?: { sector: string; shift: string }): Promise<Trip> {
     const response = await fetchWithAuth(`${API_CONFIG.LOCATION}/trips/${tripId}/start`, {
       method: 'POST',
+      ...(metadata ? { body: JSON.stringify(metadata) } : {}),
     });
 
     if (!response.ok) {
@@ -536,6 +571,31 @@ export const TripService = {
         error.message || 'Failed to get trip history',
         response.status
       );
+    }
+
+    return response.json();
+  },
+};
+
+export const PassengerBoardingService = {
+  async getForTrip(tripId: string): Promise<PassengerBoardingPage> {
+    const response = await fetchWithAuth(`${API_CONFIG.LOCATION}/trips/${tripId}/passengers?page=0&size=100`);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new ApiError(error.message || 'Failed to get passenger boarding events', response.status);
+    }
+    return response.json();
+  },
+
+  async register(tripId: string, request: PassengerBoardingRequest): Promise<PassengerBoardingEvent> {
+    const response = await fetchWithAuth(`${API_CONFIG.LOCATION}/trips/${tripId}/passengers`, {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new ApiError(error.message || 'Failed to register passenger boarding', response.status);
     }
 
     return response.json();
@@ -681,6 +741,7 @@ export default {
   GPSService,
   LocationService,
   TripService,
+  PassengerBoardingService,
   NotificationService,
   ProofOfDeliveryService,
   TokenService,
